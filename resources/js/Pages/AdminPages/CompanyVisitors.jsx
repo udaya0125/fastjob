@@ -2,10 +2,200 @@ import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import MyTable from "./MyTable";
 import AdminWrapper from "@/AdminWrapper/AdminWrapper";
-import { Edit, Plus, Search, Trash2, X } from "lucide-react";
+import { Download, Edit, Plus, Search, Trash2, X } from "lucide-react";
 import EditCompanyVisitorForm from "@/EditFormComponents/EditCompanyVisitorForm";
 import AddCompanyVisitorForm from "@/AddFormComponents/AddCompanyVisitorForm";
 import { Head } from "@inertiajs/react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+const navy = [9, 45, 84];
+const pageWidth = 210;
+
+const hasValue = (value) =>
+    value !== null && value !== undefined && String(value).trim() !== "";
+
+const normalize = (value) => String(value || "").trim().toLowerCase();
+
+const formatDate = (value) => {
+    if (!value) return "";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? new Date(`${value}T00:00:00`)
+        : new Date(value);
+
+    return Number.isNaN(date.getTime())
+        ? String(value)
+        : date.toLocaleDateString("en-CA");
+};
+
+const experienceText = (value) =>
+    String(value || "")
+        .replace(/<li[^>]*>/gi, "- ")
+        .replace(/<\/li>/gi, "\n")
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/\n\s*\n/g, "\n")
+        .replace(/[ \t]+/g, " ")
+        .trim();
+
+const drawFooter = (doc) => {
+    const pageHeight = doc.internal.pageSize.getHeight();
+    doc.setDrawColor(...navy);
+    doc.setLineWidth(0.5);
+    doc.line(12, pageHeight - 16, 48, pageHeight - 16);
+    doc.line(162, pageHeight - 16, 198, pageHeight - 16);
+    doc.setTextColor(20, 25, 35);
+    doc.setFont("times", "bold");
+    doc.setFontSize(10);
+    doc.text(
+        "Ref By Sunil Bhandari (Fast Job Solution) 9856008893",
+        pageWidth / 2,
+        pageHeight - 14,
+        { align: "center" },
+    );
+};
+
+const drawSectionTitle = (doc, title, y) => {
+    doc.setFillColor(...navy);
+    doc.roundedRect(15, y, Math.min(128, 18 + title.length * 2.7), 10, 5, 5, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("times", "bold");
+    doc.setFontSize(15);
+    doc.text(title, 21, y + 6.7);
+    doc.setTextColor(20, 25, 35);
+    return y + 16;
+};
+
+const generateCustomerCv = (customer) => {
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    // Decorative navy corners, matching the provided CV design.
+    doc.setFillColor(...navy);
+    doc.triangle(0, 0, 35, 0, 0, 35, "F");
+    doc.triangle(pageWidth, pageHeight, pageWidth - 35, pageHeight, pageWidth, pageHeight - 35, "F");
+
+    doc.setTextColor(...navy);
+    doc.setFont("times", "bold");
+    doc.setFontSize(30);
+    doc.text("Curriculum Vitae", pageWidth / 2, 21, { align: "center" });
+    doc.setDrawColor(...navy);
+    doc.setLineWidth(0.55);
+    doc.line(22, 27, 188, 27);
+    doc.setFillColor(0, 91, 150);
+    doc.rect(87, 26.2, 36, 1.6, "F");
+
+    let y = 36;
+    const personalRows = [
+        ["Name", customer.name],
+        ["Date of Birth", formatDate(customer.date_of_birth)],
+        ["Father's Name", customer.father_name],
+        ["Nationality", customer.nationality],
+        ["Marital Status", customer.marital_status],
+        ["Gender", customer.gender],
+        ["Religion", customer.religion],
+        ["Citizenship No.", customer.citizenship_number],
+        ["Licence No.", customer.license_number],
+    ].filter(([, value]) => hasValue(value));
+
+    if (personalRows.length) {
+        y = drawSectionTitle(doc, "Personal Information", y);
+        doc.setFont("times", "bold");
+        doc.setFontSize(11);
+        personalRows.forEach(([label, value]) => {
+            doc.text(label, 28, y);
+            doc.text(":", 73, y);
+            doc.setFont("times", "normal");
+            doc.text(String(value), 83, y);
+            doc.setFont("times", "bold");
+            y += 7;
+        });
+        y += 3;
+    }
+
+    const contactRows = [
+        ["Permanent Address", customer.permanent_address],
+        ["Temporary Address", customer.temporary_address],
+        ["Mobile No.", customer.contact_number],
+    ].filter(([, value]) => hasValue(value));
+
+    if (contactRows.length) {
+        doc.setDrawColor(...navy);
+        doc.setLineWidth(0.35);
+        doc.line(15, y, 195, y);
+        y += 6;
+        y = drawSectionTitle(doc, "Contact Details", y);
+        doc.setFont("times", "normal");
+        doc.setFontSize(11);
+        contactRows.forEach(([label, value]) => {
+            doc.setFont("times", "bold");
+            doc.text(label, 30, y);
+            doc.text(":", 80, y);
+            doc.setFont("times", "normal");
+            doc.text(String(value), 88, y);
+            y += 7;
+        });
+        y += 3;
+    }
+
+    const educations = (customer.educations || []).filter((education) =>
+        [
+            education.level,
+            education.name_of_board,
+            education.passed_year,
+            education.gpa,
+            education.remarks,
+        ].some(hasValue),
+    );
+
+    if (educations.length) {
+        doc.setDrawColor(...navy);
+        doc.setLineWidth(0.35);
+        doc.line(15, y, 195, y);
+        y += 6;
+        y = drawSectionTitle(doc, "Academic Qualification", y);
+        autoTable(doc, {
+            startY: y,
+            margin: { left: 15, right: 15 },
+            head: [["S.N.", "Level", "Name of Board", "Passed Year", "GPA/Division", "Remarks"]],
+            body: educations.map((education, index) => [
+                index + 1,
+                education.level || "",
+                education.name_of_board || "",
+                education.passed_year || "",
+                education.gpa || "",
+                education.remarks || "",
+            ]),
+            theme: "grid",
+            styles: { font: "times", fontSize: 9, cellPadding: 2.2, textColor: [20, 25, 35] },
+            headStyles: { fillColor: navy, textColor: 255, fontStyle: "bold" },
+            columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 28 }, 2: { cellWidth: 46 }, 3: { cellWidth: 30 }, 4: { cellWidth: 31 }, 5: { cellWidth: 28 } },
+        });
+        y = doc.lastAutoTable.finalY + 9;
+    }
+
+    const experience = experienceText(customer.experience);
+    if (experience && y < pageHeight - 35) {
+        doc.setDrawColor(...navy);
+        doc.setLineWidth(0.35);
+        doc.line(15, y, 195, y);
+        y += 6;
+        y = drawSectionTitle(doc, "Experience and Extra Qualification", y);
+        doc.setFont("times", "normal");
+        doc.setFontSize(11);
+        const lines = doc.splitTextToSize(experience, 155);
+        doc.text(lines, 28, y);
+    }
+
+    drawFooter(doc);
+    const filename = String(customer.name || "customer")
+        .trim()
+        .replace(/[^a-z0-9]+/gi, "-")
+        .replace(/^-|-$/g, "");
+    doc.save(`${filename || "customer"}-cv.pdf`);
+};
 
 const CompanyVisitors = () => {
     const [allVisitor, setAllVisitor] = useState([]);
@@ -28,7 +218,7 @@ const CompanyVisitors = () => {
     useEffect(() => {
         const fetchVisitor = async () => {
             try {
-                setLoading(true);
+                // Do not replace the table with a loader during CRUD refreshes.
                 const response = await axios.get(route("ourvisitors.index"));
                 setAllVisitor(response.data);
 
@@ -53,12 +243,10 @@ const CompanyVisitors = () => {
         fetchVisitor();
         const fetchCustomers = async () => {
             try {
-                const response = await axios.get(
-                    route("ourcustomername.indexname"),
-                );
-                setAllCustomers(response.data.data || []);
+                const response = await axios.get(route("ourcustomers.index"));
+                setAllCustomers(response.data.data || response.data || []);
             } catch (error) {
-                console.error("Error fetching customers:", error);
+                console.error("Error fetching customer details:", error);
                 setAllCustomers([]);
             }
         };
@@ -76,10 +264,6 @@ const CompanyVisitors = () => {
         };
         fetchEmployers();
     }, [reloadTrigger]);
-
-    // console.log("All Customers:", allCustomers);
-    // console.log("All Employers:", allEmployers);
-    // console.log("All Visitors:", allVisitor);
 
     // Search functionality for other visitors
     useEffect(() => {
@@ -186,7 +370,6 @@ const CompanyVisitors = () => {
                 selectedConfirmedVisitor.id,
             );
             setSelectedConfirmedVisitor(response.data);
-            setReloadTrigger((prev) => !prev);
             return response;
         } catch (error) {
             console.error("Error updating confirmed visitor", error);
@@ -197,6 +380,27 @@ const CompanyVisitors = () => {
     // Clear search
     const handleClearSearch = () => {
         setSearchQuery("");
+    };
+
+    const handleDownloadCv = (visitor) => {
+        const visitorName = normalize(visitor.name);
+        const visitorNumber = normalize(visitor.customer_number);
+        const sameName = allCustomers.filter(
+            (customer) => normalize(customer.name) === visitorName,
+        );
+        const customer =
+            sameName.find(
+                (item) => normalize(item.contact_number) === visitorNumber,
+            ) || sameName[0];
+
+        if (!customer) {
+            alert(
+                "No customer details were found for this visitor, so a CV cannot be generated.",
+            );
+            return;
+        }
+
+        generateCustomerCv(customer);
     };
 
     // Define columns for main table (other visitors)
@@ -277,6 +481,14 @@ const CompanyVisitors = () => {
                             <Edit size={18} />
                         </button>
                         <button
+                            onClick={() => handleDownloadCv(row.original)}
+                            className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-full transition-colors"
+                            title="Download CV"
+                            aria-label={`Download CV for ${row.original.name}`}
+                        >
+                            <Download size={18} />
+                        </button>
+                        <button
                             onClick={() => handleDelete(row.original.id)}
                             className="p-2 text-red-600 hover:bg-red-50 rounded-full transition-colors"
                             title="Delete"
@@ -287,7 +499,7 @@ const CompanyVisitors = () => {
                 ),
             },
         ],
-        [],
+        [allCustomers],
     );
 
     return (

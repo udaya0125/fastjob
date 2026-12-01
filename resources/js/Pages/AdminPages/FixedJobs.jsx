@@ -21,7 +21,7 @@ const FixedJobs = () => {
     // For fetching the confirmed visitors data
     const fetchConfirmedVisitors = useCallback(async () => {
         try {
-            setLoading(true);
+            // Do not replace the table with a loader during CRUD refreshes.
             const response = await axios.get(route("ourvisitors.index"));
             // Filter only confirmed visitors
             const confirmed = response.data.filter(
@@ -146,11 +146,23 @@ const FixedJobs = () => {
                 selectedConfirmedVisitor.id,
             );
 
+            // Update the rendered row directly so editing does not refetch and
+            // remount the table (which previously sent users back to page 1).
+            setConfirmedVisitors((visitors) =>
+                visitors.flatMap((visitor) => {
+                    if (visitor.id !== selectedConfirmedVisitor.id) {
+                        return [visitor];
+                    }
+
+                    const updatedVisitor = { ...visitor, ...updatedData };
+                    return updatedVisitor.status === "Confirm"
+                        ? [updatedVisitor]
+                        : [];
+                }),
+            );
+
             // Clear the selected visitor
             setSelectedConfirmedVisitor(null);
-
-            // Trigger table reload
-            setReloadTrigger((prev) => !prev);
 
             return response;
         } catch (error) {
