@@ -10,7 +10,7 @@ import {
     FiCreditCard,
     FiBookOpen,
 } from "react-icons/fi";
-import { Building, LayoutDashboard } from "lucide-react";
+import { Building, LayoutDashboard, Settings } from "lucide-react";
 
 const AdminSideBar = ({
     isMobileOpen,
@@ -258,6 +258,18 @@ const AdminSideBar = ({
                                 )}
                             </Link>
 
+                            {/* Quick Leads Link */}
+                            <Link
+                                href="/quick-leads"
+                                className={`${linkBaseClasses} ${linkCollapsedClasses} ${linkActiveClasses("/quick-leads")}`}
+                            >
+                                <FiUser className={iconClasses("/quick-leads")} />
+                                {!isCollapsed && (
+                                    <span className="ml-3 font-medium whitespace-nowrap">Quick Leads</span>
+                                )}
+                                {isCollapsed && <Tooltip>Quick Leads</Tooltip>}
+                            </Link>
+
                             {/* Company Visitors Link */}
                             <Link
                                 href="/company-visitor-details"
@@ -302,6 +314,16 @@ const AdminSideBar = ({
 
                             {isAdmin && (
                                 <>
+                                    <Link
+                                        href={route("handover.edit")}
+                                        className={`${linkBaseClasses} ${linkCollapsedClasses} ${linkActiveClasses("/settings/handover")}`}
+                                    >
+                                        <Settings className={iconClasses("/settings/handover")} />
+                                        {!isCollapsed && (
+                                            <span className="ml-3 font-medium whitespace-nowrap">Handover Settings</span>
+                                        )}
+                                        {isCollapsed && <Tooltip>Handover Settings</Tooltip>}
+                                    </Link>
                                     {/* Reports Section */}
                                     {!isCollapsed ? (
                                         // Expanded view with dropdown

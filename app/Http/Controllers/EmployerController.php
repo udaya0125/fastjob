@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Employer;
 use App\Models\UserLog;
+use App\Support\Handover;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -12,9 +13,11 @@ class EmployerController extends Controller
     /**
      * Display a listing of employers.
      */
-    public function index()
+    public function index(Request $request, Handover $handover)
     {
-        $employers = Employer::latest()->get();
+        $employers = $handover->filter(Employer::query(), $request, 'created_at')
+            ->latest()
+            ->get();
 
         return response()->json([
             'status' => true,

@@ -1,5 +1,6 @@
 import AdminWrapper from "@/AdminWrapper/AdminWrapper";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useHandoverData } from "@/Handover/useHandoverData";
+import React, { useState, useMemo } from "react";
 import axios from "axios";
 import MyTable from "./MyTable";
 import EditFixedJobForm from "@/EditFormComponents/EditFixedJobForm";
@@ -7,74 +8,40 @@ import { Edit, Search, Trash2, X } from "lucide-react";
 import { Head } from "@inertiajs/react";
 
 const FixedJobs = () => {
-    const [confirmedVisitors, setConfirmedVisitors] = useState([]);
-    const [filteredVisitors, setFilteredVisitors] = useState([]);
     const [reloadTrigger, setReloadTrigger] = useState(false);
     const [editingVisitor, setEditingVisitor] = useState(null);
     const [showEditForm, setShowEditForm] = useState(false);
     const [selectedConfirmedVisitor, setSelectedConfirmedVisitor] =
         useState(null);
-    const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
-    const [searchLoading, setSearchLoading] = useState(false);
 
-    // For fetching the confirmed visitors data
-    const fetchConfirmedVisitors = useCallback(async () => {
-        try {
-            setLoading(true);
-            const response = await axios.get(route("ourvisitors.index"));
-            // Filter only confirmed visitors
-            const confirmed = response.data.filter(
-                (visitor) => visitor.status === "Confirm",
-            );
-            setConfirmedVisitors(confirmed);
-            setFilteredVisitors(confirmed);
-        } catch (error) {
-            console.error("fetching error ", error);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        fetchConfirmedVisitors();
-    }, [reloadTrigger, fetchConfirmedVisitors]);
+    const { data: visitors, loading, error, scopeKey } = useHandoverData(
+        "ourvisitors.index",
+        { revision: reloadTrigger },
+    );
+    const confirmedVisitors = useMemo(
+        () => visitors.filter((visitor) => visitor.status === "Confirm"),
+        [visitors],
+    );
 
     // Search functionality
-    useEffect(() => {
-        const searchVisitors = () => {
-            if (!searchQuery.trim()) {
-                setFilteredVisitors(confirmedVisitors);
-                return;
-            }
+    const filteredVisitors = useMemo(() => {
+        const query = searchQuery.toLowerCase().trim();
+        if (!query) return confirmedVisitors;
 
-            setSearchLoading(true);
+        return confirmedVisitors.filter((visitor) => {
+            const name = visitor.name?.toLowerCase() || "";
+            const companyName = visitor.companyname?.toLowerCase() || "";
+            const position = visitor.position?.toLowerCase() || "";
+            const contact = visitor.customer_number?.toLowerCase() || "";
 
-            const query = searchQuery.toLowerCase().trim();
-            const filtered = confirmedVisitors.filter((visitor) => {
-                const name = visitor.name?.toLowerCase() || "";
-                const companyName = visitor.companyname?.toLowerCase() || "";
-                const position = visitor.position?.toLowerCase() || "";
-                const contact = visitor.customer_number?.toLowerCase() || "";
-
-                return (
-                    name.includes(query) ||
-                    companyName.includes(query) ||
-                    position.includes(query) ||
-                    contact.includes(query)
-                );
-            });
-
-            setFilteredVisitors(filtered);
-            setSearchLoading(false);
-        };
-
-        // Debounce search to prevent excessive filtering
-        const timer = setTimeout(() => {
-            searchVisitors();
-        }, 300);
-
-        return () => clearTimeout(timer);
+            return (
+                name.includes(query) ||
+                companyName.includes(query) ||
+                position.includes(query) ||
+                contact.includes(query)
+            );
+        });
     }, [searchQuery, confirmedVisitors]);
 
     // For delete the visitor
@@ -146,11 +113,10 @@ const FixedJobs = () => {
                 selectedConfirmedVisitor.id,
             );
 
+            setReloadTrigger((previous) => !previous);
+
             // Clear the selected visitor
             setSelectedConfirmedVisitor(null);
-
-            // Trigger table reload
-            setReloadTrigger((prev) => !prev);
 
             return response;
         } catch (error) {
@@ -267,7 +233,7 @@ const FixedJobs = () => {
 
     return (
         <>
-            <AdminWrapper>
+            <AdminWrapper dataError={error}>
                 <Head title="Fixed Jobs" />
                 <div className="py-4">
                     <div className="flex justify-between items-center mb-6">
@@ -316,8 +282,7 @@ const FixedJobs = () => {
                     {/* Table View */}
                     {!loading && filteredVisitors.length > 0 && (
                         <div className="mb-8">
-                            <MyTable
-                                columns={confirmedColumns}
+                            <MyTable key={scopeKey} columns={confirmedColumns}
                                 data={filteredVisitors}
                                 tableClassName="border-2 border-green-200 rounded-lg overflow-hidden"
                             />

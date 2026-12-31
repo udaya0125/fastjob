@@ -118,6 +118,10 @@ const MyTable = ({ columns, data }) => {
             columns,
             data,
             initialState: { pageIndex: 0 },
+            // Keep the current page when data is refreshed after an edit.
+            // react-table otherwise resets pagination whenever `data` gets a
+            // new array reference.
+            autoResetPage: false,
         },
         useSortBy,
         usePagination,

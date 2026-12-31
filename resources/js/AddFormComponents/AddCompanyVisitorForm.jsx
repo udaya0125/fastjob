@@ -1,20 +1,18 @@
-import React, { useState, useEffect, use, useContext } from "react";
+import { todayInNepal } from "@/Handover/visitDates";
+import CalendarDateField from "@/Components/CalendarDateField";
+import React, { useState, useEffect, useContext } from "react";
 import { X } from "lucide-react";
 import axios from "axios";
 import { useForm, Controller } from "react-hook-form";
-import Select from "react-select";
+import VisitorSelect, { VisitorCustomerSelect } from "@/Components/VisitorSelect";
 import { MainContextData } from "@/Context/MainContext";
 import AddEmployerForm from "./AddEmployerForm";
 import AddCustomerForm from "./AddCustomerForm";
 
-const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
+const AddCompanyVisitorForm = ({ customers, customersLoading, setReloadTrigger, onClose }) => {
     const [submitting, setSubmitting] = useState(false);
-    const [nameOptions, setNameOptions] = useState([]);
     const [companyOptions, setCompanyOptions] = useState([]);
-    const [loadingOptions, setLoadingOptions] = useState({
-        names: false,
-        companies: false,
-    });
+    const [companiesLoading, setCompaniesLoading] = useState(false);
 
     const {
         showAddForm,
@@ -27,13 +25,9 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
     } = useContext(MainContextData);
     const {
         showForm,
-        setShowForm,
         editingCustomer,
-        setEditingCustomer,
         handleFormClose,
         handleSuccess,
-        setReloadCustomerTrigger,
-        reloadCustomerTrigger,
         handleAddNew,
     } = useContext(MainContextData);
 
@@ -41,14 +35,15 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
         control,
         handleSubmit,
         reset,
+        setValue,
         formState: { errors },
     } = useForm({
         defaultValues: {
-            name: "",
+            customer: null,
             customer_number: "",
             companyname: "",
             position: "",
-            date: new Date().toISOString().split("T")[0],
+            date: todayInNepal(),
             status: "Pending",
         },
     });
@@ -68,49 +63,14 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
         };
     }, []); // Empty dependency array means this runs once on mount
 
-    // Fetch options from APIs
     useEffect(() => {
-        fetchNameOptions();
         fetchCompanyOptions();
-
-        // Reset form to default values
-        reset({
-            name: "",
-            customer_number: "",
-            companyname: "",
-            position: "",
-            date: new Date().toISOString().split("T")[0],
-            status: "Pending",
-        });
     }, []);
-
-    // Fetch customer names
-    const fetchNameOptions = async () => {
-        try {
-            setLoadingOptions((prev) => ({ ...prev, names: true }));
-            const response = await axios.get(
-                route("ourcustomername.indexname"),
-            );
-            const formattedOptions = (response.data.data || response.data).map(
-                (customer) => ({
-                    value: customer.name,
-                    label: customer.name,
-                    customerId: customer.id,
-                }),
-            );
-            setNameOptions(formattedOptions);
-        } catch (error) {
-            console.error("Error fetching customer names:", error);
-            setNameOptions([]);
-        } finally {
-            setLoadingOptions((prev) => ({ ...prev, names: false }));
-        }
-    };
 
     // Fetch company names only
     const fetchCompanyOptions = async () => {
         try {
-            setLoadingOptions((prev) => ({ ...prev, companies: true }));
+            setCompaniesLoading(true);
             const response = await axios.get(
                 route("ouremployersdetails.employeeindex"),
             );
@@ -135,7 +95,7 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
             console.error("Error fetching employers:", error);
             setCompanyOptions([]);
         } finally {
-            setLoadingOptions((prev) => ({ ...prev, companies: false }));
+            setCompaniesLoading(false);
         }
     };
 
@@ -160,14 +120,15 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
     };
 
     // Handle form submission
-    const onSubmit = async (data) => {
+    const onSubmit = async ({ customer, ...data }) => {
         // Basic validation
-        if (!data.name || !data.customer_number || !data.companyname) {
+        if (!customer?.name || !data.customer_number || !data.companyname) {
             alert("Please fill in all required fields");
             return;
         }
 
         const formData = new FormData();
+        formData.append("name", customer.name);
 
         // Append form data
         Object.keys(data).forEach((key) => {
@@ -202,50 +163,6 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
         onClose();
     };
 
-    // Custom styles for react-select with increased z-index
-    const selectStyles = {
-        control: (base, state) => ({
-            ...base,
-            minHeight: "42px",
-            borderColor: state.isFocused
-                ? "#6366f1"
-                : errors[state.name]
-                  ? "#ef4444"
-                  : "#d1d5db",
-            boxShadow: state.isFocused
-                ? "0 0 0 2px rgba(99, 102, 241, 0.2)"
-                : "none",
-            "&:hover": {
-                borderColor: state.isFocused ? "#6366f1" : "#9ca3af",
-            },
-        }),
-        menu: (base) => ({
-            ...base,
-            zIndex: 9999,
-            position: "absolute",
-            marginTop: "4px",
-        }),
-        menuList: (base) => ({
-            ...base,
-            maxHeight: "200px",
-            overflow: "auto",
-        }),
-        option: (base, state) => ({
-            ...base,
-            backgroundColor: state.isSelected
-                ? "#6366f1"
-                : state.isFocused
-                  ? "#eef2ff"
-                  : "white",
-            color: state.isSelected ? "white" : "#374151",
-            "&:active": {
-                backgroundColor: "#4f46e5",
-            },
-        }),
-        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-    };
-
-    console.log(handleAddNew);
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
             <div
@@ -287,34 +204,24 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Date Field */}
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Date<span className="text-red-500">*</span>
-                            </label>
-                            <Controller
-                                name="date"
-                                control={control}
-                                rules={{ required: "Date is required" }}
-                                render={({ field }) => (
-                                    <input
-                                        {...field}
-                                        type="date"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                                        disabled={submitting}
-                                    />
-                                )}
-                            />
-                            {errors.date && (
-                                <p className="text-red-500 text-xs mt-1">
-                                    {errors.date.message}
-                                </p>
+                        <Controller
+                            name="date"
+                            control={control}
+                            rules={{ required: "Date is required" }}
+                            render={({ field, fieldState }) => (
+                                <CalendarDateField
+                                    {...field}
+                                    label="Date"
+                                    disabled={submitting}
+                                    error={fieldState.error?.message}
+                                />
                             )}
-                        </div>
+                        />
 
                         {/* Name Field - React Select */}
                         <div className="relative">
                             <div className="flex items-center justify-between mb-1">
-                                <label className="block text-sm font-medium text-gray-700">
+                                <label htmlFor="add-visitor-customer" className="block text-sm font-medium text-gray-700">
                                     Name<span className="text-red-500">*</span>
                                 </label>
                                 <button
@@ -326,47 +233,14 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
                                     <span>Add New</span>
                                 </button>
                             </div>
-                            <Controller
-                                name="name"
+                            <VisitorCustomerSelect
+                                inputId="add-visitor-customer"
                                 control={control}
-                                rules={{ required: "Name is required" }}
-                                render={({ field }) => (
-                                    <Select
-                                        {...field}
-                                        options={nameOptions}
-                                        value={
-                                            nameOptions.find(
-                                                (option) =>
-                                                    option.value ===
-                                                    field.value,
-                                            ) || null
-                                        }
-                                        onChange={(selected) =>
-                                            field.onChange(
-                                                selected?.value || "",
-                                            )
-                                        }
-                                        placeholder="Select or type to search..."
-                                        isSearchable
-                                        isLoading={loadingOptions.names}
-                                        loadingMessage={() =>
-                                            "Loading names..."
-                                        }
-                                        noOptionsMessage={() =>
-                                            "No names found"
-                                        }
-                                        styles={selectStyles}
-                                        isDisabled={submitting}
-                                        menuPortalTarget={document.body}
-                                        menuPosition="fixed"
-                                    />
-                                )}
+                                setValue={setValue}
+                                customers={customers}
+                                isLoading={customersLoading}
+                                isDisabled={submitting}
                             />
-                            {errors.name && (
-                                <p className="text-red-500 text-xs mt-1">
-                                    {errors.name.message}
-                                </p>
-                            )}
                         </div>
 
                         {/* Contact Number Field */}
@@ -406,7 +280,7 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
                         {/* Company Name Field - React Select */}
                         <div className="relative">
                             <div className="flex items-center justify-between mb-1">
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="add-visitor-company" className="block text-sm font-medium text-gray-700">
                                     Company Name
                                     <span className="text-red-500">*</span>
                                 </label>
@@ -423,9 +297,11 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
                                 name="companyname"
                                 control={control}
                                 rules={{ required: "Company name is required" }}
-                                render={({ field }) => (
-                                    <Select
+                                render={({ field, fieldState }) => (
+                                    <VisitorSelect
                                         {...field}
+                                        inputId="add-visitor-company"
+                                        aria-invalid={fieldState.invalid}
                                         options={companyOptions}
                                         value={
                                             companyOptions.find(
@@ -439,19 +315,14 @@ const AddCompanyVisitorForm = ({ setReloadTrigger, onClose }) => {
                                                 selected?.value || "",
                                             )
                                         }
-                                        placeholder="Select or type to search..."
-                                        isSearchable
-                                        isLoading={loadingOptions.companies}
+                                        isLoading={companiesLoading}
                                         loadingMessage={() =>
                                             "Loading companies..."
                                         }
                                         noOptionsMessage={() =>
                                             "No companies found"
                                         }
-                                        styles={selectStyles}
                                         isDisabled={submitting}
-                                        menuPortalTarget={document.body}
-                                        menuPosition="fixed"
                                     />
                                 )}
                             />

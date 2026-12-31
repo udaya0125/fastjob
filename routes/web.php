@@ -1,14 +1,17 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QuickCustomerController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\CompanyvisitorsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\EmployerController;
+use App\Http\Controllers\HandoverController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserLogController;
+use App\Http\Middleware\ShareHandover;
 
 
 // Route::get('/', function () {
@@ -42,7 +45,7 @@ use App\Http\Controllers\UserLogController;
 
     Route::get('/dashboard', function () {
         return Inertia::render('AdminPages/Dashboard');
-    });
+    })->middleware(ShareHandover::class);
 
 
     // Route::get('/loginpage', function () {
@@ -55,6 +58,7 @@ use App\Http\Controllers\UserLogController;
 
 Route::middleware('auth')->group(function () {
 
+    Route::patch('/data-scope', [HandoverController::class, 'select'])->name('handover.scope');
 
     // ******************************************************************
     //  Admin Pages Routes
@@ -66,7 +70,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/employer-details', function () {
         return Inertia::render('AdminPages/EmployerDetails');
-    });
+    })->middleware(ShareHandover::class);
 
     //-------------------------
     // Company Visitor Details Page
@@ -74,7 +78,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/company-visitor-details', function () {
         return Inertia::render('AdminPages/CompanyVisitors');
-    });
+    })->middleware(ShareHandover::class);
 
     //-------------------------
     // Customer Details Page
@@ -82,7 +86,15 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/customer-details', function () {
         return Inertia::render('AdminPages/CustomerDetails');
-    });
+    })->middleware(ShareHandover::class);
+
+    //-------------------------
+    // Quick Leads Page
+    //-------------------------
+
+    Route::get('/quick-leads', function () {
+        return Inertia::render('AdminPages/QuickLeads');
+    })->middleware(ShareHandover::class);
 
     //-------------------------
     // User Details Page
@@ -90,7 +102,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/fixed-job-details', function () {
         return Inertia::render('AdminPages/FixedJobs');
-    });
+    })->middleware(ShareHandover::class);
 
 
     // ******************************************************************
@@ -125,6 +137,12 @@ Route::middleware('auth')->group(function () {
     Route::put('/ouremployers/{id}', [EmployerController::class, 'update'])->name('ouremployers.update');
     Route::delete('/ouremployers/{id}', [EmployerController::class, 'destroy'])->name('ouremployers.destroy');
 
+    // Quick Leads CRUD
+    Route::get('/quick-leads/data', [QuickCustomerController::class, 'index'])->name('quick-leads.index');
+    Route::post('/quick-leads', [QuickCustomerController::class, 'store'])->name('quick-leads.store');
+    Route::put('/quick-leads/{id}', [QuickCustomerController::class, 'update'])->name('quick-leads.update');
+    Route::delete('/quick-leads/{id}', [QuickCustomerController::class, 'destroy'])->name('quick-leads.destroy');
+
 
     // --------------------------------------------------------------------
     // Our Customer Names Only Controller Function
@@ -148,6 +166,8 @@ Route::middleware('auth')->group(function () {
     
 Route::middleware(['auth', 'roles:Admin'])->group(function() {
 
+    Route::get('/settings/handover', [HandoverController::class, 'edit'])->name('handover.edit');
+    Route::put('/settings/handover', [HandoverController::class, 'update'])->name('handover.update');
 
     //-------------------------
     // User Management Page
@@ -178,7 +198,7 @@ Route::middleware(['auth', 'roles:Admin'])->group(function() {
 
     Route::get('/bank-income', function () {
         return Inertia::render('Report/BankIncome');
-    });
+    })->middleware(ShareHandover::class);
 
     //-------------------------
     // Cash Reports Page
@@ -187,7 +207,7 @@ Route::middleware(['auth', 'roles:Admin'])->group(function() {
 
     Route::get('/cash-reports', function () {
         return Inertia::render('Report/CashReports');
-    });
+    })->middleware(ShareHandover::class);
 
     //-------------------------
     // Phone Pay Reports Page
@@ -196,7 +216,7 @@ Route::middleware(['auth', 'roles:Admin'])->group(function() {
 
     Route::get('/income-reports', function () {
         return Inertia::render('Report/IncomeReports');
-    });
+    })->middleware(ShareHandover::class);
 
     //-------------------------
     // Pending Reports Page
@@ -205,7 +225,7 @@ Route::middleware(['auth', 'roles:Admin'])->group(function() {
 
     Route::get('/pending-reports', function () {
         return Inertia::render('Report/PendingReports');
-    });
+    })->middleware(ShareHandover::class);
 
 
     // ******************************************************************

@@ -1,22 +1,28 @@
 import React, { useState, useEffect, useMemo, useContext } from "react";
 import axios from "axios";
-import { Edit2, Trash2, Plus, Edit, Search, Eye, X } from "lucide-react";
-import { MdDelete, MdEdit } from "react-icons/md";
+import { Trash2, Plus, Edit, Search, Eye, X } from "lucide-react";
 import AdminWrapper from "@/AdminWrapper/AdminWrapper";
 import AddEmployerForm from "@/AddFormComponents/AddEmployerForm";
-import MyTable from "./MyTable"; // Adjust the import path as needed
+import MyTable from "./MyTable";
 import { MainContextData } from "@/Context/MainContext";
+import { useHandoverData } from "@/Handover/useHandoverData";
 import { Head } from "@inertiajs/react";
 
+const formatDateTime = (value) => {
+    if (!value) return "N/A";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "N/A";
+    return date.toLocaleString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+};
+
 const EmployerDetails = () => {
-    const [allEmployers, setAllEmployers] = useState([]);
-    const [filteredEmployers, setFilteredEmployers] = useState([]);
-    // const [reloadEmployerTrigger, setReloadEmployerTrigger] = useState(false);
-    // const [editingEmployer, setEditingEmployer] = useState(null);
-    // const [showAddForm, setShowAddForm] = useState(false);
-    const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
-    const [searchLoading, setSearchLoading] = useState(false);
     const [selectedEmployer, setSelectedEmployer] = useState(null);
     const [showDetailsPopup, setShowDetailsPopup] = useState(false);
     const {
@@ -45,57 +51,27 @@ const EmployerDetails = () => {
         };
     }, [showDetailsPopup]);
 
-    // For fetching the employer data
-    useEffect(() => {
-        const fetchEmployer = async () => {
-            try {
-                setLoading(true);
-                const response = await axios.get(route("ouremployers.index"));
-                setAllEmployers(response.data.data || []);
-                setFilteredEmployers(response.data.data || []);
-            } catch (error) {
-                console.error("fetching error ", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchEmployer();
-    }, [reloadEmployerTrigger]);
+    const { data: allEmployers, loading, error, scopeKey } = useHandoverData(
+        "ouremployers.index",
+        { revision: reloadEmployerTrigger },
+    );
 
     // Search functionality
-    useEffect(() => {
-        const searchEmployers = () => {
-            if (!searchQuery.trim()) {
-                setFilteredEmployers(allEmployers);
-                return;
-            }
+    const filteredEmployers = useMemo(() => {
+        const query = searchQuery.toLowerCase().trim();
+        if (!query) return allEmployers;
 
-            setSearchLoading(true);
+        return allEmployers.filter((employer) => {
+            const name = employer.name?.toLowerCase() || "";
+            const post = employer.post?.toLowerCase() || "";
+            const location = employer.location?.toLowerCase() || "";
 
-            const query = searchQuery.toLowerCase().trim();
-            const filtered = allEmployers.filter((employer) => {
-                const name = employer.name?.toLowerCase() || "";
-                const post = employer.post?.toLowerCase() || "";
-                const location = employer.location?.toLowerCase() || "";
-
-                return (
-                    name.includes(query) ||
-                    post.includes(query) ||
-                    location.includes(query)
-                );
-            });
-
-            setFilteredEmployers(filtered);
-            setSearchLoading(false);
-        };
-
-        // Debounce search to prevent excessive filtering
-        const timer = setTimeout(() => {
-            searchEmployers();
-        }, 300);
-
-        return () => clearTimeout(timer);
+            return (
+                name.includes(query) ||
+                post.includes(query) ||
+                location.includes(query)
+            );
+        });
     }, [searchQuery, allEmployers]);
 
     // For delete the employer
@@ -129,32 +105,6 @@ const EmployerDetails = () => {
     const handleDetailsClose = () => {
         setShowDetailsPopup(false);
         setSelectedEmployer(null);
-    };
-
-    // const handleAddNewEmployee = () => {
-    //     setEditingEmployer(null);
-    //     setShowAddForm(true);
-    // };
-
-    // Handle update after the edit
-    const handleUpdate = async (formData, id) => {
-        try {
-            formData.append("_method", "PUT");
-            const response = await axios.post(
-                route("ouremployers.update", { id }),
-                formData,
-                {
-                    headers: {
-                        "Content-Type": "multipart/form-data",
-                    },
-                },
-            );
-            setReloadEmployerTrigger((prev) => !prev);
-            return response.data;
-        } catch (error) {
-            console.log("Error updating employer", error);
-            throw error;
-        }
     };
 
     // Clear search
@@ -237,7 +187,7 @@ const EmployerDetails = () => {
     );
 
     return (
-        <AdminWrapper>
+        <AdminWrapper dataError={error}>
             <Head title="Employer Details" />
             <div className="py-4 ">
                 {/* Header with Add Button */}
@@ -292,24 +242,6 @@ const EmployerDetails = () => {
                         )}
                     </div>
 
-                    {/* Search Info */}
-                    {/* <div className="mt-2 flex items-center gap-4 text-sm text-gray-600">
-                        <span>
-                            Showing {filteredEmployers.length} of {allEmployers.length} employers
-                        </span>
-                        {searchQuery && (
-                            <span className="flex items-center gap-1">
-                                <Search size={14} />
-                                Searching for: "{searchQuery}"
-                            </span>
-                        )}
-                        {searchLoading && (
-                            <span className="text-indigo-600 flex items-center gap-1">
-                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-indigo-600"></div>
-                                Searching...
-                            </span>
-                        )}
-                    </div> */}
                 </div>
 
                 {/* Add/Edit Form Modal */}
@@ -411,8 +343,26 @@ const EmployerDetails = () => {
                                 </div>
                             </div>
 
-                            {/* Footer with close button */}
-                            <div className="p-4 border-t flex justify-end">
+                            {/* Footer with created/updated dates and close button */}
+                            <div className="p-4 border-t flex justify-between items-center gap-4">
+                                <div className="text-xs text-gray-500 space-y-1">
+                                    <p>
+                                        <span className="font-semibold">
+                                            Created :
+                                        </span>{" "}
+                                        {formatDateTime(
+                                            selectedEmployer.created_at,
+                                        )}
+                                    </p>
+                                    <p>
+                                        <span className="font-semibold">
+                                            Updated :
+                                        </span>{" "}
+                                        {formatDateTime(
+                                            selectedEmployer.updated_at,
+                                        )}
+                                    </p>
+                                </div>
                                 <button
                                     onClick={handleDetailsClose}
                                     className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-full transition-colors"
@@ -436,7 +386,7 @@ const EmployerDetails = () => {
 
                 {/* Table Component */}
                 {!loading && filteredEmployers.length > 0 && (
-                    <MyTable columns={columns} data={tableData} />
+                    <MyTable key={scopeKey} columns={columns} data={tableData} />
                 )}
 
                 {/* No Search Results State */}

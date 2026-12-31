@@ -3,6 +3,7 @@ import { useForm, Controller } from "react-hook-form";
 import Select from "react-select";
 import axios from "axios";
 import { X } from "lucide-react";
+import CalendarDateField from "@/Components/CalendarDateField";
 
 const EditFixedJobForm = ({ visitor, onClose, onUpdate }) => {
     const [submitting, setSubmitting] = useState(false);
@@ -12,6 +13,18 @@ const EditFixedJobForm = ({ visitor, onClose, onUpdate }) => {
         names: false,
         companies: false,
     });
+
+    // const formatTimestamp = (timestamp) => {
+    //     if (!timestamp) return "Not available";
+
+    //     return new Date(timestamp).toLocaleString("en-NP", {
+    //         year: "numeric",
+    //         month: "short",
+    //         day: "numeric",
+    //         hour: "numeric",
+    //         minute: "2-digit",
+    //     });
+    // };
 
     const {
         control,
@@ -247,29 +260,19 @@ const EditFixedJobForm = ({ visitor, onClose, onUpdate }) => {
                     >
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {/* Date */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Date<span className="text-red-500">*</span>
-                                </label>
-                                <Controller
-                                    name="date"
-                                    control={control}
-                                    rules={{ required: "Date is required" }}
-                                    render={({ field }) => (
-                                        <input
-                                            {...field}
-                                            type="date"
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                                            disabled={submitting}
-                                        />
-                                    )}
-                                />
-                                {errors.date && (
-                                    <p className="text-red-500 text-xs mt-1">
-                                        {errors.date.message}
-                                    </p>
+                            <Controller
+                                name="date"
+                                control={control}
+                                rules={{ required: "Date is required" }}
+                                render={({ field, fieldState }) => (
+                                    <CalendarDateField
+                                        {...field}
+                                        label="Date"
+                                        disabled={submitting}
+                                        error={fieldState.error?.message}
+                                    />
                                 )}
-                            </div>
+                            />
 
                             {/* Name - React Select */}
                             <div className="relative">
@@ -639,28 +642,38 @@ const EditFixedJobForm = ({ visitor, onClose, onUpdate }) => {
                         </div>
 
                         <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
-                            <button
-                                type="button"
-                                onClick={handleCancel}
-                                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-full hover:bg-gray-50 transition-colors"
-                                disabled={submitting}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={submitting}
-                                className="px-4 py-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 transition-colors flex items-center gap-2 disabled:opacity-50"
-                            >
-                                {submitting ? (
-                                    <>
-                                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                        Updating...
-                                    </>
-                                ) : (
-                                    "Update Details"
-                                )}
-                            </button>
+                            {/* <div className="text-xs text-gray-500 space-y-1">
+                                <p>
+                                    Created: {formatTimestamp(visitor.created_at)}
+                                </p>
+                                <p>
+                                    Last updated: {formatTimestamp(visitor.updated_at)}
+                                </p>
+                            </div> */}
+                            <div className="flex justify-end gap-3">
+                                <button
+                                    type="button"
+                                    onClick={handleCancel}
+                                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-full hover:bg-gray-50 transition-colors"
+                                    disabled={submitting}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={submitting}
+                                    className="px-4 py-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 transition-colors flex items-center gap-2 disabled:opacity-50"
+                                >
+                                    {submitting ? (
+                                        <>
+                                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                                            Updating...
+                                        </>
+                                    ) : (
+                                        "Update Details"
+                                    )}
+                                </button>
+                            </div>
                         </div>
                     </form>
                 </div>

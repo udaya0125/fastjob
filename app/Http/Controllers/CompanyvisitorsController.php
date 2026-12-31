@@ -4,22 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\Companyvisitors;
 use App\Models\UserLog;
+use App\Support\Handover;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class CompanyvisitorsController extends Controller
 {
-    public function index()
+    public function __construct(private Handover $handover) {}
+
+    public function index(Request $request)
     {
-        $visitors = Companyvisitors::latest()->get();
+        $visitors = $this->handover->filter(Companyvisitors::query(), $request)->latest()->get();
 
         return response()->json($visitors);
     }
 
     // Add this new method for paid visitors only
-    public function paidVisitors()
+    public function paidVisitors(Request $request)
     {
-        $paidVisitors = Companyvisitors::where('payment_status', 'Paid')
+        $paidVisitors = $this->handover->filter(Companyvisitors::query(), $request)
+            ->where('payment_status', 'Paid')
             ->where('status', 'Confirm') // Optional: if you only want confirmed paid visitors
             ->latest()
             ->get();
@@ -28,9 +32,10 @@ class CompanyvisitorsController extends Controller
     }
 
     // Add this new method for pending visitors only
-    public function pendingVisitors()
+    public function pendingVisitors(Request $request)
     {
-        $pendingVisitors = Companyvisitors::where('payment_status', 'Pending')
+        $pendingVisitors = $this->handover->filter(Companyvisitors::query(), $request)
+            ->where('payment_status', 'Pending')
             ->where('status', 'Confirm') // Optional: if you only want confirmed pending visitors
             ->latest()
             ->get();
@@ -39,9 +44,10 @@ class CompanyvisitorsController extends Controller
     }
 
     // Add this new method for cash payments only
-    public function cashVisitors()
+    public function cashVisitors(Request $request)
     {
-        $cashVisitors = Companyvisitors::where('payment_method', 'Cash')
+        $cashVisitors = $this->handover->filter(Companyvisitors::query(), $request)
+            ->where('payment_method', 'Cash')
             ->where('payment_status', 'Paid') // Optional: Only show paid cash transactions
             ->where('status', 'Confirm')
             ->latest()
@@ -51,10 +57,10 @@ class CompanyvisitorsController extends Controller
     }
 
     // Add this new method for phone pay payments
-    public function phonePayVisitors()
+    public function phonePayVisitors(Request $request)
     {
         // Search for variations of phone pay payment methods
-        $phonePayVisitors = Companyvisitors::where(function ($query) {
+        $phonePayVisitors = $this->handover->filter(Companyvisitors::query(), $request)->where(function ($query) {
             $query->where('payment_method', 'Phone Pay')
                 ->orWhere('payment_method', 'PhonePay')
                 ->orWhere('payment_method', 'Phone Pay')

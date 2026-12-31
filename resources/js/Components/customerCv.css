@@ -1,0 +1,126 @@
+/* Zero page margins suppress browser headers and footers. The sheet supplies the paper inset. */
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+
+body {
+    margin: 0 16mm;
+    color: #1e2d34;
+    font: 10pt/1.45 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.sheet > thead,
+.sheet > tfoot {
+    break-inside: avoid;
+}
+
+.sheet > thead td,
+.sheet > tfoot td {
+    height: 14mm;
+}
+
+.sheet > tbody > tr > td {
+    padding: 0;
+    vertical-align: top;
+}
+
+header {
+    border-left: 1.5mm solid #2b5a60;
+    padding: 5mm 6mm;
+    background: #edf4f5;
+    break-inside: avoid;
+}
+
+header p {
+    color: #2b5a60;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin: 0 0 1.5mm;
+    text-transform: uppercase;
+}
+
+h1 {
+    font-size: 20pt;
+    line-height: 1.2;
+    margin: 0;
+}
+
+section {
+    margin-top: 6mm;
+}
+
+h2 {
+    border-bottom: 1px solid #d6e1e3;
+    color: #2b5a60;
+    font-size: 11pt;
+    margin: 0 0 2mm;
+    padding-bottom: 1mm;
+    break-after: avoid;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2mm 6mm;
+    margin: 0;
+}
+
+.details > div,
+.education tr,
+footer {
+    break-inside: avoid;
+}
+
+dt,
+footer {
+    color: #4b6067;
+    font-size: 8pt;
+}
+
+dt {
+    font-weight: 700;
+}
+
+dd {
+    margin: 0;
+}
+
+.education {
+    font-size: 9pt;
+    table-layout: fixed;
+}
+
+.education th,
+.education td {
+    border-bottom: 1px solid #d6e1e3;
+    padding: 1.5mm;
+    text-align: left;
+    vertical-align: top;
+}
+
+.education th:first-child {
+    width: 8mm;
+}
+
+.education th:nth-child(3) {
+    width: 28%;
+}
+
+.experience {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+footer {
+    border-top: 1px solid #d6e1e3;
+    margin-top: 7mm;
+    padding-top: 2mm;
+}

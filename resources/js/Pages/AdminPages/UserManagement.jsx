@@ -19,8 +19,8 @@ const UserManagement = () => {
     // For fetching the user data
     useEffect(() => {
         const fetchUser = async () => {
-            setLoading(true);
             try {
+                // Keep the existing table mounted while refreshed data loads.
                 const response = await axios.get(route("ourusers.index"));
                 setAllUser(response.data.data);
             } catch (error) {

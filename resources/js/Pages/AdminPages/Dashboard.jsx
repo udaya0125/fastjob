@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
+import React from "react";
+import useVisitDateRange from "@/Handover/useVisitDateRange";
+import VisitDateRangeFilter from "@/Handover/VisitDateRangeFilter";
+import { filterVisitDates, todayInNepal, visitDay } from "@/Handover/visitDates";
 import {
     Users,
     DollarSign,
@@ -27,6 +29,7 @@ import {
     ClipboardDocumentCheckIcon,
 } from "@heroicons/react/24/outline";
 import AdminWrapper from "@/AdminWrapper/AdminWrapper";
+import { useHandoverData } from "@/Handover/useHandoverData";
 import { Head, Link, usePage } from "@inertiajs/react";
 
 const cards = [
@@ -56,180 +59,35 @@ const cards = [
     },
 ];
 
+const dashboardRoutes = [
+    "ourvisitors.index",
+    "ourvisitors.paid",
+    "ourvisitors.pending",
+    "ourvisitors.cash",
+    "ourvisitors.phone-pay",
+];
+
 const Dashboard = () => {
-    const [allVisitors, setAllVisitors] = useState([]);
-    const [paidVisitors, setPaidVisitors] = useState([]);
-    const [pendingVisitors, setPendingVisitors] = useState([]);
-    const [cashVisitors, setCashVisitors] = useState([]);
-    const [phonePayVisitors, setPhonePayVisitors] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [reloadTrigger, setReloadTrigger] = useState(0);
-
-    // Date filter states
-    const [filteredVisitors, setFilteredVisitors] = useState([]);
-    const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
-    const [isFiltered, setIsFiltered] = useState(false);
-    const [filteredData, setFilteredData] = useState({
-        allVisitors: [],
-        paidVisitors: [],
-        pendingVisitors: [],
-        cashVisitors: [],
-        phonePayVisitors: [],
-    });
-
     const user = usePage().props.auth.user;
     const isAdmin = user?.roles === "Admin";
     const isUser = user?.roles === "User";
-
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                setLoading(true);
-
-                // Fetch all data in parallel
-                const [
-                    allResponse,
-                    paidResponse,
-                    pendingResponse,
-                    cashResponse,
-                    phonePayResponse,
-                ] = await Promise.all([
-                    axios.get(route("ourvisitors.index")),
-                    axios.get(route("ourvisitors.paid")),
-                    axios.get(route("ourvisitors.pending")),
-                    axios.get(route("ourvisitors.cash")),
-                    axios.get(route("ourvisitors.phone-pay")),
-                ]);
-
-                const allData = allResponse.data;
-                const paidData = paidResponse.data;
-                const pendingData = pendingResponse.data;
-                const cashData = cashResponse.data;
-                const phonePayData = phonePayResponse.data;
-
-                setAllVisitors(allData);
-                setPaidVisitors(paidData);
-                setPendingVisitors(pendingData);
-                setCashVisitors(cashData);
-                setPhonePayVisitors(phonePayData);
-
-                // Initialize filtered data with all data
-                setFilteredData({
-                    allVisitors: allData,
-                    paidVisitors: paidData,
-                    pendingVisitors: pendingData,
-                    cashVisitors: cashData,
-                    phonePayVisitors: phonePayData,
-                });
-
-                setFilteredVisitors(allData);
-            } catch (error) {
-                console.error("Fetching error", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchData();
-    }, [reloadTrigger]);
-
-    // Function to calculate date range for predefined filters
-    const getDateRange = (days) => {
-        const end = new Date();
-        const start = new Date();
-        start.setDate(start.getDate() - days);
-
-        return {
-            start: start.toISOString().split("T")[0],
-            end: end.toISOString().split("T")[0],
-        };
+    const { data, loading, error } = useHandoverData(dashboardRoutes, { enabled: isAdmin });
+    const filters = useVisitDateRange();
+    const { range, isFiltered, setDateRange, handleClearFilters } = filters;
+    const [allVisitors = [], paidVisitors = [], pendingVisitors = [], cashVisitors = [], phonePayVisitors = []] = data;
+    const filteredData = {
+        allVisitors: filterVisitDates(allVisitors, range),
+        paidVisitors: filterVisitDates(paidVisitors, range),
+        pendingVisitors: filterVisitDates(pendingVisitors, range),
+        cashVisitors: filterVisitDates(cashVisitors, range),
+        phonePayVisitors: filterVisitDates(phonePayVisitors, range),
     };
 
-    // Apply predefined date filter (Last 7 days, Last 30 days)
     const applyPredefinedFilter = (days) => {
-        const { start, end } = getDateRange(days);
-        setStartDate(start);
-        setEndDate(end);
-
-        // Trigger filter after setting dates
-        setTimeout(() => {
-            applyDateFilter();
-        }, 100);
-    };
-
-    // Apply date filter function
-    const applyDateFilter = () => {
-        if (!startDate && !endDate) {
-            // Reset to original data
-            setFilteredData({
-                allVisitors: allVisitors,
-                paidVisitors: paidVisitors,
-                pendingVisitors: pendingVisitors,
-                cashVisitors: cashVisitors,
-                phonePayVisitors: phonePayVisitors,
-            });
-            setFilteredVisitors(allVisitors);
-            setIsFiltered(false);
-            return;
-        }
-
-        const filterDataByDate = (dataArray) => {
-            return dataArray.filter((visitor) => {
-                if (!visitor.date) return false;
-
-                const visitorDate = new Date(visitor.date);
-                visitorDate.setHours(0, 0, 0, 0);
-
-                let startMatch = true;
-                let endMatch = true;
-
-                if (startDate) {
-                    const start = new Date(startDate);
-                    start.setHours(0, 0, 0, 0);
-                    startMatch = visitorDate >= start;
-                }
-
-                if (endDate) {
-                    const end = new Date(endDate);
-                    end.setHours(23, 59, 59, 999);
-                    endMatch = visitorDate <= end;
-                }
-
-                return startMatch && endMatch;
-            });
-        };
-
-        const filteredAll = filterDataByDate(allVisitors);
-        const filteredPaid = filterDataByDate(paidVisitors);
-        const filteredPending = filterDataByDate(pendingVisitors);
-        const filteredCash = filterDataByDate(cashVisitors);
-        const filteredPhonePay = filterDataByDate(phonePayVisitors);
-
-        setFilteredData({
-            allVisitors: filteredAll,
-            paidVisitors: filteredPaid,
-            pendingVisitors: filteredPending,
-            cashVisitors: filteredCash,
-            phonePayVisitors: filteredPhonePay,
-        });
-        setFilteredVisitors(filteredAll);
-        setIsFiltered(true);
-    };
-
-    // Clear date filters
-    const handleClearFilters = () => {
-        setStartDate("");
-        setEndDate("");
-        setFilteredData({
-            allVisitors: allVisitors,
-            paidVisitors: paidVisitors,
-            pendingVisitors: pendingVisitors,
-            cashVisitors: cashVisitors,
-            phonePayVisitors: phonePayVisitors,
-        });
-        setFilteredVisitors(allVisitors);
-        setIsFiltered(false);
+        const end = todayInNepal();
+        const start = new Date(end + "T00:00:00Z");
+        start.setUTCDate(start.getUTCDate() - days + 1);
+        setDateRange(start.toISOString().slice(0, 10), end);
     };
 
     // Calculate dashboard data from filtered visitors
@@ -264,21 +122,10 @@ const Dashboard = () => {
         );
 
         // Calculate this month's income (assuming 'date' field exists)
-        const currentMonth = new Date().getMonth();
-        const currentYear = new Date().getFullYear();
+        const currentMonth = todayInNepal().slice(0, 7);
         const thisMonthIncome = filteredData.paidVisitors
-            .filter((visitor) => {
-                if (!visitor.date) return false;
-                const visitorDate = new Date(visitor.date);
-                return (
-                    visitorDate.getMonth() === currentMonth &&
-                    visitorDate.getFullYear() === currentYear
-                );
-            })
-            .reduce(
-                (sum, visitor) => sum + (parseFloat(visitor.income) || 0),
-                0,
-            );
+            .filter((visitor) => visitDay(visitor.date).startsWith(currentMonth))
+            .reduce((sum, visitor) => sum + (parseFloat(visitor.income) || 0), 0);
 
         // Calculate total paid income (only paid, not including pending)
         const paidIncome = totalIncome;
@@ -708,7 +555,7 @@ const Dashboard = () => {
 
     return (
         <>
-            <AdminWrapper>
+            <AdminWrapper dataError={error}>
                 <Head title="Dashboard" />
                 {isAdmin && (
                     <>
@@ -755,84 +602,12 @@ const Dashboard = () => {
                                             )}
                                         </div>
 
-                                        {/* Custom Date Range */}
-                                        <div className=" flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-4 border-t border-gray-200">
-                                            <h3 className="text-sm font-medium text-gray-700">
-                                                Custom Date Range:
-                                            </h3>
-                                            <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                                                {/* Start Date */}
-                                                <div className="relative flex-1 sm:flex-none">
-                                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                        <Calendar
-                                                            size={16}
-                                                            className="text-gray-400"
-                                                        />
-                                                    </div>
-                                                    <input
-                                                        type="date"
-                                                        value={startDate}
-                                                        onChange={(e) =>
-                                                            setStartDate(
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        className="w-full sm:w-40 pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-gray-500 focus:border-gray-500"
-                                                        max={
-                                                            endDate || undefined
-                                                        }
-                                                        placeholder="Start date"
-                                                    />
-                                                </div>
-
-                                                {/* Separator */}
-                                                <div className="hidden sm:flex items-center">
-                                                    <span className="text-gray-400 mx-2">
-                                                        to
-                                                    </span>
-                                                </div>
-
-                                                {/* End Date */}
-                                                <div className="relative flex-1 sm:flex-none">
-                                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                        <Calendar
-                                                            size={16}
-                                                            className="text-gray-400"
-                                                        />
-                                                    </div>
-                                                    <input
-                                                        type="date"
-                                                        value={endDate}
-                                                        onChange={(e) =>
-                                                            setEndDate(
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        className="w-full sm:w-40 pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-gray-500 focus:border-gray-500"
-                                                        min={
-                                                            startDate ||
-                                                            undefined
-                                                        }
-                                                        placeholder="End date"
-                                                    />
-                                                </div>
-
-                                                {/* Apply Button */}
-                                                <button
-                                                    onClick={applyDateFilter}
-                                                    disabled={
-                                                        !startDate && !endDate
-                                                    }
-                                                    className={` flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                                                        startDate || endDate
-                                                            ? "bg-gray-800 hover:bg-gray-900 text-white"
-                                                            : "bg-gray-100 text-gray-400 cursor-not-allowed"
-                                                    }`}
-                                                >
-                                                    <Calendar size={16} />
-                                                    Apply Filter
-                                                </button>
-                                            </div>
+                                        <div className="border-t border-gray-200 pt-4">
+                                            <VisitDateRangeFilter
+                                                filters={filters}
+                                                applyLabel="Apply Filter"
+                                                showClear={false}
+                                            />
                                         </div>
                                     </div>
                                 </div>

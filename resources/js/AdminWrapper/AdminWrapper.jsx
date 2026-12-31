@@ -4,8 +4,9 @@ import AdminSideBar from "./AdminSideBar";
 import { usePage } from "@inertiajs/react";
 import AdminFooter from "./AdminFooter";
 import ToptoBottom from "./ToptoBottom";
+import HandoverSelector from "@/Handover/HandoverSelector";
 
-const AdminWrapper = ({ children }) => {
+const AdminWrapper = ({ children, dataError }) => {
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const { props } = usePage();
@@ -44,7 +45,12 @@ const AdminWrapper = ({ children }) => {
                 }`}
             >
                 <div className="">
-                    {children}
+                    <HandoverSelector />
+                    {dataError ? (
+                        <div role="alert" className="my-4 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                            Could not load data for this period. <button type="button" className="underline" onClick={() => window.location.reload()}>Try again</button>
+                        </div>
+                    ) : children}
                 </div>
             </main>
             <ToptoBottom/>

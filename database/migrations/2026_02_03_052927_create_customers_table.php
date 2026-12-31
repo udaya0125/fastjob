@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('permanent_address');
             $table->string('temporary_address');
             $table->string('contact_number');
-            $table->string('experience');
+            $table->longText('experience');
             $table->string('interested_in');
             $table->timestamps();
         });

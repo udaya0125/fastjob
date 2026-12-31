@@ -1,68 +1,65 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useContext } from "react";
 import axios from "axios";
 import MyTable from "./MyTable";
 import AdminWrapper from "@/AdminWrapper/AdminWrapper";
+import { useHandoverData } from "@/Handover/useHandoverData";
 import { Edit, Plus, Search, Trash2, X } from "lucide-react";
 import EditCompanyVisitorForm from "@/EditFormComponents/EditCompanyVisitorForm";
 import AddCompanyVisitorForm from "@/AddFormComponents/AddCompanyVisitorForm";
 import { Head } from "@inertiajs/react";
+import { PrintCvButton, printCustomerCv } from "@/Components/PrintCustomerCv";
+import { MainContextData } from "@/Context/MainContext";
+
+const normalize = (value) => String(value || "").trim().toLowerCase();
 
 const CompanyVisitors = () => {
-    const [allVisitor, setAllVisitor] = useState([]);
     const [allCustomers, setAllCustomers] = useState([]);
+    const [customersLoading, setCustomersLoading] = useState(true);
     const [allEmployers, setAllEmployers] = useState([]);
-    const [confirmedVisitors, setConfirmedVisitors] = useState([]);
-    const [otherVisitors, setOtherVisitors] = useState([]);
-    const [filteredOtherVisitors, setFilteredOtherVisitors] = useState([]);
     const [reloadTrigger, setReloadTrigger] = useState(false);
     const [editingVisitor, setEditingVisitor] = useState(null);
     const [showAddForm, setShowAddForm] = useState(false);
     const [showEditForm, setShowEditForm] = useState(false);
     const [selectedConfirmedVisitor, setSelectedConfirmedVisitor] =
         useState(null);
-    const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
-    const [searchLoading, setSearchLoading] = useState(false);
+    const { reloadCustomerTrigger } = useContext(MainContextData);
 
-    // For fetching the visitor data and separating confirmed visitors
+    const { data: allVisitor, loading, error, scopeKey } = useHandoverData(
+        "ourvisitors.index",
+        { revision: reloadTrigger },
+    );
+    const confirmedVisitors = useMemo(
+        () => allVisitor.filter((visitor) => visitor.status === "Confirm"),
+        [allVisitor],
+    );
+    const otherVisitors = useMemo(
+        () => allVisitor.filter((visitor) => visitor.status !== "Confirm"),
+        [allVisitor],
+    );
+
     useEffect(() => {
-        const fetchVisitor = async () => {
-            try {
-                setLoading(true);
-                const response = await axios.get(route("ourvisitors.index"));
-                setAllVisitor(response.data);
+        const controller = new AbortController();
+        const { signal } = controller;
+        setCustomersLoading(true);
 
-                // Separate confirmed visitors from others
-                const confirmed = response.data.filter(
-                    (visitor) => visitor.status === "Confirm",
-                );
-                const others = response.data.filter(
-                    (visitor) => visitor.status !== "Confirm",
-                );
-
-                setConfirmedVisitors(confirmed);
-                setOtherVisitors(others);
-                setFilteredOtherVisitors(others);
-            } catch (error) {
-                console.error("fetching error ", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchVisitor();
         const fetchCustomers = async () => {
             try {
-                const response = await axios.get(
-                    route("ourcustomername.indexname"),
-                );
-                setAllCustomers(response.data.data || []);
+                const { data } = await axios.get(route("ourcustomers.index"), { signal });
+                if (!signal.aborted) setAllCustomers(data.data ?? data);
             } catch (error) {
-                console.error("Error fetching customers:", error);
+                if (signal.aborted) return;
+                console.error("Error fetching customer details:", error);
                 setAllCustomers([]);
+            } finally {
+                if (!signal.aborted) setCustomersLoading(false);
             }
         };
         fetchCustomers();
+        return () => controller.abort();
+    }, [reloadTrigger, reloadCustomerTrigger]);
+
+    useEffect(() => {
         const fetchEmployers = async () => {
             try {
                 const response = await axios.get(
@@ -77,38 +74,17 @@ const CompanyVisitors = () => {
         fetchEmployers();
     }, [reloadTrigger]);
 
-    // console.log("All Customers:", allCustomers);
-    // console.log("All Employers:", allEmployers);
-    // console.log("All Visitors:", allVisitor);
-
     // Search functionality for other visitors
-    useEffect(() => {
-        const searchVisitors = () => {
-            if (!searchQuery.trim()) {
-                setFilteredOtherVisitors(otherVisitors);
-                return;
-            }
+    const filteredOtherVisitors = useMemo(() => {
+        const query = searchQuery.toLowerCase().trim();
+        if (!query) return otherVisitors;
 
-            setSearchLoading(true);
+        return otherVisitors.filter((visitor) => {
+            const name = visitor.name?.toLowerCase() || "";
+            const companyName = visitor.companyname?.toLowerCase() || "";
 
-            const query = searchQuery.toLowerCase().trim();
-            const filtered = otherVisitors.filter((visitor) => {
-                const name = visitor.name?.toLowerCase() || "";
-                const companyName = visitor.companyname?.toLowerCase() || "";
-
-                return name.includes(query) || companyName.includes(query);
-            });
-
-            setFilteredOtherVisitors(filtered);
-            setSearchLoading(false);
-        };
-
-        // Debounce search to prevent excessive filtering
-        const timer = setTimeout(() => {
-            searchVisitors();
-        }, 300);
-
-        return () => clearTimeout(timer);
+            return name.includes(query) || companyName.includes(query);
+        });
     }, [searchQuery, otherVisitors]);
 
     // For delete the visitor
@@ -186,7 +162,6 @@ const CompanyVisitors = () => {
                 selectedConfirmedVisitor.id,
             );
             setSelectedConfirmedVisitor(response.data);
-            setReloadTrigger((prev) => !prev);
             return response;
         } catch (error) {
             console.error("Error updating confirmed visitor", error);
@@ -197,6 +172,27 @@ const CompanyVisitors = () => {
     // Clear search
     const handleClearSearch = () => {
         setSearchQuery("");
+    };
+
+    const handlePrintCv = (visitor) => {
+        const visitorName = normalize(visitor.name);
+        const visitorNumber = normalize(visitor.customer_number);
+        const sameName = allCustomers.filter(
+            (customer) => normalize(customer.name) === visitorName,
+        );
+        const customer =
+            sameName.find(
+                (item) => normalize(item.contact_number) === visitorNumber,
+            ) || sameName[0];
+
+        if (!customer) {
+            alert(
+                "No customer details were found for this visitor. A customer record is required to print a CV.",
+            );
+            return;
+        }
+
+        printCustomerCv(customer);
     };
 
     // Define columns for main table (other visitors)
@@ -276,6 +272,10 @@ const CompanyVisitors = () => {
                         >
                             <Edit size={18} />
                         </button>
+                        <PrintCvButton
+                            customerName={row.original.name}
+                            onClick={() => handlePrintCv(row.original)}
+                        />
                         <button
                             onClick={() => handleDelete(row.original.id)}
                             className="p-2 text-red-600 hover:bg-red-50 rounded-full transition-colors"
@@ -287,11 +287,11 @@ const CompanyVisitors = () => {
                 ),
             },
         ],
-        [],
+        [allCustomers],
     );
 
     return (
-        <AdminWrapper>
+        <AdminWrapper dataError={error}>
             <Head title="Company Visitors" />
             <div className="py-4">
                 <div className="flex justify-between items-center mb-6">
@@ -338,24 +338,6 @@ const CompanyVisitors = () => {
                         )}
                     </div>
 
-                    {/* Search Info */}
-                    {/* <div className="mt-2 flex items-center gap-4 text-sm text-gray-600">
-                        <span>
-                            Showing {filteredOtherVisitors.length} of {otherVisitors.length} visitors
-                        </span>
-                        {searchQuery && (
-                            <span className="flex items-center gap-1">
-                                <Search size={14} />
-                                Searching for: "{searchQuery}"
-                            </span>
-                        )}
-                        {searchLoading && (
-                            <span className="text-blue-600 flex items-center gap-1">
-                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-600"></div>
-                                Searching...
-                            </span>
-                        )}
-                    </div> */}
                 </div>
 
                 {/* Loading State */}
@@ -371,8 +353,7 @@ const CompanyVisitors = () => {
                 {/* Table View */}
                 {!loading && filteredOtherVisitors.length > 0 && (
                     <div>
-                        <MyTable
-                            columns={columns}
+                        <MyTable key={scopeKey} columns={columns}
                             data={filteredOtherVisitors}
                             tableClassName="border-2 border-gray-200 rounded-lg overflow-hidden"
                         />
@@ -434,6 +415,8 @@ const CompanyVisitors = () => {
                 {/* Add Form Modal */}
                 {showAddForm && (
                     <AddCompanyVisitorForm
+                        customers={allCustomers}
+                        customersLoading={customersLoading}
                         setReloadTrigger={setReloadTrigger}
                         onClose={() => {
                             setShowAddForm(false);
@@ -445,7 +428,8 @@ const CompanyVisitors = () => {
                 {showEditForm && (
                     <EditCompanyVisitorForm
                         editingVisitor={editingVisitor}
-                        setReloadTrigger={setReloadTrigger}
+                        customers={allCustomers}
+                        customersLoading={customersLoading}
                         onClose={() => {
                             setShowEditForm(false);
                             setEditingVisitor(null);

@@ -1,9 +1,11 @@
 import { X } from "lucide-react";
 import React, { useState } from "react";
+import CalendarDateField from "@/Components/CalendarDateField";
+import { visitDay } from "@/Handover/visitDates";
 
 const ConfirmedVisitorDetails = ({ visitor, onClose, onUpdate }) => {
     const [formData, setFormData] = useState({
-        date: visitor.date || "",
+        date: visitDay(visitor.date),
         name: visitor.name || "",
         customer_number: visitor.customer_number || "",
         companyname: visitor.companyname || "",
@@ -59,20 +61,15 @@ const ConfirmedVisitorDetails = ({ visitor, onClose, onUpdate }) => {
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {/* Date */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Date *
-                                </label>
-                                <input
-                                    type="date"
-                                    name="date"
-                                    value={formData.date}
-                                    onChange={handleChange}
-                                    required
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                                    disabled={submitting}
-                                />
-                            </div>
+                            <CalendarDateField
+                                label="Date"
+                                name="date"
+                                value={formData.date}
+                                onChange={(date) =>
+                                    setFormData((prev) => ({ ...prev, date }))
+                                }
+                                disabled={submitting}
+                            />
 
                             {/* Name */}
                             <div>
